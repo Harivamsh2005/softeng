@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!--
+      This section contains metadata about the page.
+      It's not visible to the user, but it's important for browsers and search engines.
+    -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Awesome Page</title>
+
+    <!-- This script includes Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- This link includes the Inter font family -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+      /* Applying the Inter font to the whole page */
+      body {
+        font-family: 'Inter', sans-serif;
+      }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <!--
+      This is the main content of your page.
+      Everything you put in the body tag will be visible to the user.
+    -->
+    <div class="container mx-auto p-8 mt-10 bg-white rounded-lg shadow-md max-w-2xl">
+
+        <!-- A large, centered heading -->
+        <h1 class="text-4xl font-bold text-center text-blue-600 mb-4">
+            Welcome to My Website!
+        </h1>
+
+        <!-- A paragraph of text -->
+        <p class="text-lg text-gray-700 leading-relaxed">
+            This is a simple HTML page that you can edit. You can change this text, add more paragraphs, images, links, and anything else you can imagine. Have fun building!
+        </p>
+
+        <!-- A button example -->
+        <div class="text-center mt-8">
+            <button class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">
+                Get Started
+            </button>
+        </div>
+
+        <!-- Speech to Text Section -->
+        <div class="mt-12 border-t pt-8">
+            <h2 class="text-2xl font-bold text-center text-gray-800 mb-4">Speech-to-Text Demo</h2>
+            <p class="text-center text-gray-600 mb-4">Select your language, click the button, and start speaking.</p>
+            
+            <!-- Language Selection Dropdown -->
+            <div class="text-center mb-4">
+                <label for="languageSelect" class="mr-2 font-medium text-gray-700">Select Language:</label>
+                <select id="languageSelect" class="p-2 border border-gray-300 rounded-lg bg-white shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50">
+                    <option value="en-US">English (US)</option>
+                    <option value="en-GB">English (UK)</option>
+                    <option value="te-IN">Telugu</option>
+                    <option value="hi-IN">Hindi</option>
+                    <option value="es-ES">Spanish</option>
+                    <option value="fr-FR">French</option>
+                    <option value="de-DE">German</option>
+                    <option value="ja-JP">Japanese</option>
+                </select>
+            </div>
+
+            <!-- Button to start/stop listening -->
+            <div class="text-center mb-4">
+                <button id="micButton" class="bg-green-500 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-full transition duration-300 flex items-center justify-center mx-auto">
+                    <svg id="micIcon" class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+                    <span id="micStatus">Start Listening</span>
+                </button>
+            </div>
+
+            <!-- Area to display the transcribed text (already editable) -->
+            <textarea id="resultArea" class="w-full p-4 border border-gray-300 rounded-lg bg-gray-50" rows="15" placeholder="...Your spoken text will appear here..."></textarea>
+            
+            <!-- Action Buttons for the Text Area -->
+            <div class="mt-4 flex justify-center items-center flex-wrap space-x-4">
+                <button id="copyButton" class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg transition duration-300 mb-2">Copy Text</button>
+                <button id="pasteButton" class="bg-purple-500 hover:bg-purple-600 text-white font-semibold py-2 px-4 rounded-lg transition duration-300 mb-2">Paste Text</button>
+                <button id="clearButton" class="bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-lg transition duration-300 mb-2">Clear Text</button>
+                <button id="speakButton" class="bg-teal-500 hover:bg-teal-600 text-white font-semibold py-2 px-4 rounded-lg transition duration-300 mb-2">Speak Text</button>
+            </div>
+            <p id="clipboardMessage" class="text-center text-green-600 mt-2 h-4"></p>
+
+            <p id="errorArea" class="text-red-500 text-center mt-2"></p>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Select HTML elements ---
+        const micButton = document.getElementById('micButton');
+        const micIcon = document.getElementById('micIcon');
+        const micStatus = document.getElementById('micStatus');
+        const resultArea = document.getElementById('resultArea');
+        const errorArea = document.getElementById('errorArea');
+        const languageSelect = document.getElementById('languageSelect');
+        const copyButton = document.getElementById('copyButton');
+        const pasteButton = document.getElementById('pasteButton');
+        const clearButton = document.getElementById('clearButton');
+        const speakButton = document.getElementById('speakButton');
+        const clipboardMessage = document.getElementById('clipboardMessage');
+
+
+        // --- Speech to Text (Recognition) Logic ---
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+
+            let isListening = false;
+            let finalTranscript = '';
+
+            micButton.onclick = () => {
+                if (isListening) {
+                    recognition.stop();
+                } else {
+                    recognition.lang = languageSelect.value;
+                    try {
+                        recognition.start();
+                    } catch(e) {
+                        errorArea.textContent = "Error starting recognition. It might already be active.";
+                    }
+                }
+            };
+
+            recognition.onstart = () => {
+                isListening = true;
+                micStatus.textContent = 'Listening...';
+                micButton.classList.replace('bg-green-500', 'bg-red-500');
+                micButton.classList.replace('hover:bg-green-700', 'hover:bg-red-700');
+                languageSelect.disabled = true;
+                errorArea.textContent = '';
+                finalTranscript = resultArea.value; 
+            };
+
+            recognition.onend = () => {
+                isListening = false;
+                micStatus.textContent = 'Start Listening';
+                micButton.classList.replace('bg-red-500', 'bg-green-500');
+                micButton.classList.replace('hover:bg-red-700', 'hover:bg-green-700');
+                languageSelect.disabled = false;
+            };
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    const transcript = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript + ' ';
+                    } else {
+                        interimTranscript += transcript;
+                    }
+                }
+                resultArea.value = finalTranscript + interimTranscript;
+                resultArea.scrollTop = resultArea.scrollHeight;
+            };
+            
+            recognition.onerror = (event) => {
+                errorArea.textContent = `Error: ${event.error}. Please check microphone permissions.`;
+                languageSelect.disabled = false;
+            };
+
+        } else {
+            micButton.disabled = true;
+            languageSelect.disabled = true;
+            micStatus.textContent = 'Not Supported';
+            errorArea.textContent = 'Sorry, your browser does not support the Speech Recognition API.';
+        }
+
+        // --- Clipboard and Text Area Logic ---
+        copyButton.onclick = () => {
+            if (resultArea.value) {
+                resultArea.select();
+                document.execCommand('copy');
+                window.getSelection().removeAllRanges();
+                clipboardMessage.textContent = 'Text copied to clipboard!';
+                setTimeout(() => clipboardMessage.textContent = '', 2000);
+            } else {
+                clipboardMessage.textContent = 'Nothing to copy!';
+                setTimeout(() => clipboardMessage.textContent = '', 2000);
+            }
+        };
+
+        pasteButton.onclick = async () => {
+            try {
+                const text = await navigator.clipboard.readText();
+                resultArea.value += text;
+                clipboardMessage.textContent = 'Text pasted from clipboard!';
+                setTimeout(() => clipboardMessage.textContent = '', 2000);
+            } catch (err) {
+                errorArea.textContent = 'Failed to read clipboard. Please grant permission.';
+            }
+        };
+
+        clearButton.onclick = () => {
+            resultArea.value = '';
+            finalTranscript = '';
+            clipboardMessage.textContent = 'Text cleared!';
+            setTimeout(() => clipboardMessage.textContent = '', 2000);
+        };
+
+        // --- Text to Speech (Synthesis) Logic ---
+        const synth = window.speechSynthesis;
+        if (!synth) {
+            speakButton.disabled = true;
+        }
+
+        speakButton.onclick = () => {
+            if (synth.speaking) {
+                synth.cancel(); // Stop any current speech
+            }
+            if (resultArea.value.trim() !== '') {
+                const utterance = new SpeechSynthesisUtterance(resultArea.value);
+                // Use the selected language for the speech output
+                utterance.lang = languageSelect.value;
+                utterance.onerror = (event) => {
+                    errorArea.textContent = 'An error occurred during speech synthesis: ' + event.error;
+                };
+                synth.speak(utterance);
+            } else {
+                clipboardMessage.textContent = 'Nothing to speak!';
+                setTimeout(() => clipboardMessage.textContent = '', 2000);
+            }
+        };
+
+    </script>
+
+</body>
+</html>
